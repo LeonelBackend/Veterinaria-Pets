@@ -7,8 +7,6 @@
       <a routerLink="/login">Ingresar</a> o <a routerLink="/registro">Registrarme</a>
     </div>
   } @else {
-    <p class="text-muted">Prototipo local: no ingresar datos reales.</p>
-
     @if (citaReservada(); as c) {
       <div class="alert alert-success" role="status">
         Cita reservada para <strong>{{ c.mascota }}</strong>: {{ c.servicio }}
@@ -17,26 +15,29 @@
       </div>
     }
 
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
+    @if (mascotasCargadas() && mascotas().length === 0) {
+      <div class="alert alert-info" role="status">
+        Primero registra a tu mascota para poder reservar una cita.
+        <a routerLink="/mis-mascotas">Registrar mascota</a>
+      </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="reservar()" novalidate>
       <div class="row g-3">
         <div class="col-md-6">
-          <label for="mascota" class="form-label">Nombre de la mascota</label>
-          <input id="mascota" class="form-control" formControlName="mascota" placeholder="Ej. Luna">
-          @if (form.controls.mascota.touched && form.controls.mascota.invalid) {
-            <small class="text-danger">Ingresa el nombre de la mascota (mínimo 2 letras).</small>
-          }
-        </div>
-
-        <div class="col-md-6">
-          <label for="especie" class="form-label">Especie</label>
-          <select id="especie" class="form-select" formControlName="especie">
+          <label for="mascota" class="form-label">Mascota</label>
+          <select id="mascota" class="form-select" formControlName="mascotaId">
             <option value="">Selecciona...</option>
-            <option>Perro</option>
-            <option>Gato</option>
-            <option>Otro</option>
+            @for (m of mascotas(); track m.id) {
+              <option [value]="m.id">{{ m.nombre }} ({{ m.especie }})</option>
+            }
           </select>
-          @if (form.controls.especie.touched && form.controls.especie.invalid) {
-            <small class="text-danger">Selecciona la especie.</small>
+          @if (form.controls.mascotaId.touched && form.controls.mascotaId.invalid) {
+            <small class="text-danger">Selecciona una de tus mascotas registradas.</small>
           }
         </div>
 
@@ -55,7 +56,7 @@
 
         <div class="col-md-6">
           <label for="fecha" class="form-label">Fecha</label>
-          <input id="fecha" type="date" class="form-control" formControlName="fecha" [min]="fechaMinima">
+          <input id="fecha" type="date" class="form-control" formControlName="fecha" [min]="fechaMinima" (change)="cargarHorarios()">
           @if (form.controls.fecha.touched && form.controls.fecha.hasError('required')) {
             <small class="text-danger">Indica la fecha.</small>
           }
@@ -64,7 +65,7 @@
           }
         </div>
 
-        <div class="col-12">
+        <div class="col-md-6">
           <label for="hora" class="form-label">Horario</label>
           <select id="hora" class="form-select" formControlName="hora">
             <option value="">Selecciona un horario...</option>
@@ -80,7 +81,7 @@
         </div>
       </div>
 
-      <button class="btn btn-success mt-4" type="submit">Reservar</button>
+      <button class="btn btn-success mt-4" type="submit" [disabled]="cargando()">{{ cargando() ? 'Reservando...' : 'Reservar' }}</button>
     </form>
   }
 </div>

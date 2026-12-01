@@ -16,6 +16,10 @@
       </div>
     }
 
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <div class="row g-3">
         <div class="col-md-6">
@@ -81,13 +85,13 @@
         </div>
       </div>
 
-      <button class="btn btn-success mt-4" type="submit">Guardar</button>
+      <button class="btn btn-success mt-4" type="submit" [disabled]="cargando()">{{ cargando() ? 'Guardando...' : 'Guardar' }}</button>
     </form>
 
     <hr class="my-4">
 
     <h2 class="h5 mb-3">Mis mascotas registradas</h2>
-    @if (mascotas.length === 0) {
+    @if (mascotas().length === 0) {
       <div class="alert alert-info mb-0" role="status">
         Aún no tienes mascotas registradas. Completa el formulario para añadir tu primera mascota.
       </div>
@@ -104,7 +108,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (m of mascotas; track m.id) {
+            @for (m of mascotas(); track m.id) {
               <tr>
                 <td class="fw-semibold">{{ m.nombre }}</td>
                 <td>{{ m.especie }}</td>

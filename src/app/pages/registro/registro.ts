@@ -23,6 +23,8 @@ export class Registro {
   });
 
   correoDuplicado = signal(false);
+  errorServidor = signal('');
+  cargando = signal(false);
   verContrasena = signal(false);
 
   mostrarError(campo: keyof typeof this.formulario.controls): boolean {
@@ -37,18 +39,27 @@ export class Registro {
 
   registrarme() {
     this.correoDuplicado.set(false);
+    this.errorServidor.set('');
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
     }
 
     const { acepta, ...datos } = this.formulario.getRawValue();
-    if (this.auth.existeCorreo(datos.correo)) {
-      this.correoDuplicado.set(true);
-      return;
-    }
-
-    this.auth.registrar(datos);
-    this.router.navigate(['/login']);
+    this.cargando.set(true);
+    this.auth.registrar({ ...datos, acepta_datos: acepta }).subscribe({
+      next: () => {
+        this.cargando.set(false);
+        this.router.navigate(['/login']);
+      },
+      error: (respuesta) => {
+        this.cargando.set(false);
+        if (respuesta.status === 409) {
+          this.correoDuplicado.set(true);
+        } else {
+          this.errorServidor.set(respuesta.error?.mensaje ?? 'No se pudo conectar con el servidor.');
+        }
+      }
+    });
   }
 }

@@ -8,6 +8,9 @@
       @if (correoDuplicado()) {
         <div class="alert alert-warning" role="alert">Ya existe una cuenta con ese correo. <a routerLink="/login">Inicia sesión</a></div>
       }
+      @if (errorServidor()) {
+        <div class="alert alert-danger" role="alert">{{ errorServidor() }}</div>
+      }
 
       <form [formGroup]="formulario" (ngSubmit)="registrarme()" novalidate>
         <div class="mb-3">
@@ -96,7 +99,7 @@
         </div>
 
         <div class="d-grid">
-          <button type="submit" class="btn btn-success">Registrarme</button>
+          <button type="submit" class="btn btn-success" [disabled]="cargando()">{{ cargando() ? 'Registrando...' : 'Registrarme' }}</button>
         </div>
       </form>
 

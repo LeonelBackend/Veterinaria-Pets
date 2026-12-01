@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -11,12 +11,15 @@ import { PerfilMascota } from '../../models/mascota.model';
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './mis-mascotas.html',
 })
-export class MisMascotas {
+export class MisMascotas implements OnInit {
   readonly servicio = inject(MascotaService);
   readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
+  readonly mascotas = signal<PerfilMascota[]>([]);
   readonly mascotaRegistrada = signal<PerfilMascota | null>(null);
+  readonly error = signal('');
+  readonly cargando = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     nombre: ['', [Validators.required, Validators.minLength(2)]],
@@ -26,8 +29,15 @@ export class MisMascotas {
     edad: ['', Validators.required],
   });
 
-  get mascotas(): PerfilMascota[] {
-    return this.servicio.listarPorDueno(this.auth.usuarioActual()?.correo ?? '');
+  ngOnInit(): void {
+    this.cargarMascotas();
+  }
+
+  cargarMascotas(): void {
+    this.servicio.listar().subscribe({
+      next: (lista) => this.mascotas.set(lista),
+      error: (respuesta) => this.error.set(respuesta.error?.mensaje ?? 'No se pudo conectar con el servidor.')
+    });
   }
 
   mostrarError(campo: keyof typeof this.form.controls): boolean {
@@ -37,28 +47,31 @@ export class MisMascotas {
 
   guardar(): void {
     this.mascotaRegistrada.set(null);
+    this.error.set('');
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
-    const usuario = this.auth.usuarioActual();
-    if (!usuario) {
-      return;
-    }
-
     const valores = this.form.getRawValue();
-    const registrada = this.servicio.registrar({
-      dueno: usuario.correo,
-      propietario: usuario.nombres,
+    this.cargando.set(true);
+    this.servicio.registrar({
       nombre: valores.nombre.trim(),
       especie: valores.especie,
       raza: valores.raza.trim(),
       peso: Number(valores.peso),
       edad: valores.edad.trim(),
+    }).subscribe({
+      next: (registrada) => {
+        this.cargando.set(false);
+        this.mascotaRegistrada.set(registrada);
+        this.form.reset();
+        this.cargarMascotas();
+      },
+      error: (respuesta) => {
+        this.cargando.set(false);
+        this.error.set(respuesta.error?.mensaje ?? 'No se pudo conectar con el servidor.');
+      }
     });
-
-    this.mascotaRegistrada.set(registrada);
-    this.form.reset();
   }
 }

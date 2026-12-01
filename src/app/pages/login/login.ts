@@ -18,7 +18,8 @@ export class Login {
     contrasena: ['', Validators.required]
   });
 
-  errorLogin = signal(false);
+  errorLogin = signal('');
+  cargando = signal(false);
   verContrasena = signal(false);
 
   mostrarError(campo: keyof typeof this.formulario.controls): boolean {
@@ -27,20 +28,25 @@ export class Login {
   }
 
   ingresar() {
-    this.errorLogin.set(false);
+    this.errorLogin.set('');
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
     }
 
     const { correo, contrasena } = this.formulario.getRawValue();
-    if (!this.auth.ingresar(correo, contrasena)) {
-      this.errorLogin.set(true);
-      this.formulario.controls.contrasena.reset();
-      return;
-    }
-
-    this.auth.correoRegistrado.set('');
-    this.router.navigate(['/']);
+    this.cargando.set(true);
+    this.auth.ingresar(correo, contrasena).subscribe({
+      next: () => {
+        this.cargando.set(false);
+        this.auth.correoRegistrado.set('');
+        this.router.navigate(['/']);
+      },
+      error: (respuesta) => {
+        this.cargando.set(false);
+        this.errorLogin.set(respuesta.error?.mensaje ?? 'No se pudo conectar con el servidor.');
+        this.formulario.controls.contrasena.reset();
+      }
+    });
   }
 }

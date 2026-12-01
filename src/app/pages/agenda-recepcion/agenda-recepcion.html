@@ -13,12 +13,12 @@
     <div class="row g-3 align-items-end mb-4">
       <div class="col-sm-6 col-md-4">
         <label for="fechaAgenda" class="form-label">Fecha de agenda</label>
-        <input id="fechaAgenda" type="date" class="form-control" [(ngModel)]="fechaSeleccionada">
+        <input id="fechaAgenda" type="date" class="form-control" [ngModel]="fechaSeleccionada" (ngModelChange)="cambiarFecha($event)">
       </div>
       <div class="col-sm-6 col-md-8">
         <div class="patient-summary">
           <strong>Resumen del día:</strong>
-          <span>{{ citas.length }} cita(s) programada(s)</span>
+          <span>{{ citas().length }} cita(s) programada(s)</span>
           <span>· {{ totalEnEspera }} en sala de espera</span>
         </div>
       </div>
@@ -31,7 +31,11 @@
       </div>
     }
 
-    @if (citas.length === 0) {
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
+    @if (citas().length === 0) {
       <div class="alert alert-info mb-0" role="status">
         No hay citas programadas para la fecha seleccionada.
       </div>
@@ -49,11 +53,11 @@
             </tr>
           </thead>
           <tbody>
-            @for (c of citas; track c.id) {
+            @for (c of citas(); track c.id) {
               <tr>
                 <td class="fw-semibold text-nowrap">{{ c.hora }}</td>
                 <td>{{ c.mascota }} ({{ c.especie }})</td>
-                <td>{{ c.dueno }}</td>
+                <td>{{ c.propietario }}<br><small class="text-muted">{{ c.celular }} · {{ c.correo }}</small></td>
                 <td>{{ c.servicio }}</td>
                 <td><span class="badge" [class]="colorEstado(c)">{{ c.estado }}</span></td>
                 <td>

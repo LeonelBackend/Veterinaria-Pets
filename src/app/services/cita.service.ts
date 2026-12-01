@@ -1,11 +1,15 @@
-import { Injectable } from '@angular/core';
-import { Cita, EstadoCita } from '../models/cita.model';
+import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { Cita, CitaRequest, EstadoCita, HorariosOcupados } from '../models/cita.model';
 
 @Injectable({ providedIn: 'root' })
 export class CitaService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = environment.apiUrl;
   readonly servicios = ['Consulta general', 'Vacunación', 'Desparasitación', 'Baño', 'Cirugía menor'];
   readonly horarios = ['09:00', '10:00', '11:00', '12:00', '15:00', '16:00', '17:00', '18:00'];
-  private readonly key = 'huellitas_citas_demo';
 
   fechaHoy(): string {
     const d = new Date();
@@ -14,119 +18,33 @@ export class CitaService {
     return `${d.getFullYear()}-${mes}-${dia}`;
   }
 
-  // Lista las citas de un dueño, de la más próxima a la más lejana (HU04)
-  listar(dueno: string): Cita[] {
-    return this.obtener()
-      .filter(c => c.dueno === dueno)
-      .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+  // HU03: horas tomadas en una fecha (las canceladas no cuentan)
+  horasOcupadas(fecha: string): Observable<HorariosOcupados> {
+    return this.http.get<HorariosOcupados>(`${this.apiUrl}/citas/horarios`, { params: { fecha } });
   }
 
-  // Lista las citas programadas para una fecha ordenadas cronológicamente
-  listarPorFecha(fecha: string): Cita[] {
-    this.asegurarCitasIniciales(fecha);
-    return this.obtener()
-      .filter(c => c.fecha === fecha)
-      .sort((a, b) => a.hora.localeCompare(b.hora));
+  // HU03: registrar una cita nueva (queda Pendiente)
+  reservar(datos: CitaRequest): Observable<Cita> {
+    return this.http.post<Cita>(`${this.apiUrl}/citas`, datos);
   }
 
-  // Horas tomadas en una fecha; las canceladas no cuentan (HU03 y HU04)
-  horasOcupadas(fecha: string): string[] {
-    return this.obtener()
-      .filter(c => c.fecha === fecha && c.estado !== 'Cancelada')
-      .map(c => c.hora);
+  // HU04: citas del dueño, de la más próxima a la más lejana
+  listarMias(): Observable<Cita[]> {
+    return this.http.get<Cita[]>(`${this.apiUrl}/citas/mias`);
   }
 
-  // Registra una cita nueva con estado Pendiente (HU03)
-  reservar(datos: Omit<Cita, 'id' | 'estado'>): Cita {
-    const citas = this.obtener();
-    const nueva: Cita = { ...datos, id: Date.now(), estado: 'Pendiente' };
-    citas.push(nueva);
-    this.guardar(citas);
-    return nueva;
+  // HU04: el dueño confirma o cancela su cita
+  cambiarEstado(id: number, estado: EstadoCita): Observable<Cita> {
+    return this.http.patch<Cita>(`${this.apiUrl}/citas/${id}/estado`, { estado });
   }
 
-  // Cambia el estado de una cita
-  cambiarEstado(id: number, estado: EstadoCita): void {
-    const citas = this.obtener();
-    const cita = citas.find(c => c.id === id);
-    if (cita) {
-      cita.estado = estado;
-      this.guardar(citas);
-    }
+  // HU05: citas de una fecha en orden cronológico
+  listarPorFecha(fecha: string): Observable<Cita[]> {
+    return this.http.get<Cita[]>(`${this.apiUrl}/citas/agenda`, { params: { fecha } });
   }
 
-  // Registra la llegada del paciente en recepción para alertar al veterinario
-  marcarLlegada(id: number): void {
-    this.cambiarEstado(id, 'En sala de espera');
-  }
-
-  private asegurarCitasIniciales(fecha: string): void {
-    const hoy = this.fechaHoy();
-    if (fecha !== hoy) {
-      return;
-    }
-
-    const citas = this.obtener();
-    if (citas.some(c => c.fecha === hoy)) {
-      return;
-    }
-
-    const demo: Cita[] = [
-      {
-        id: 1001,
-        dueno: 'lucia.torres@correo.pe',
-        mascota: 'Luna',
-        especie: 'Perro',
-        servicio: 'Consulta general',
-        fecha: hoy,
-        hora: '09:00',
-        estado: 'Confirmada',
-      },
-      {
-        id: 1002,
-        dueno: 'carlos.mendoza@correo.pe',
-        mascota: 'Michi',
-        especie: 'Gato',
-        servicio: 'Vacunación',
-        fecha: hoy,
-        hora: '10:00',
-        estado: 'Pendiente',
-      },
-      {
-        id: 1003,
-        dueno: 'valeria.paredes@correo.pe',
-        mascota: 'Rocky',
-        especie: 'Perro',
-        servicio: 'Desparasitación',
-        fecha: hoy,
-        hora: '11:00',
-        estado: 'Confirmada',
-      },
-      {
-        id: 1004,
-        dueno: 'mateo.salazar@correo.pe',
-        mascota: 'Nube',
-        especie: 'Gato',
-        servicio: 'Baño',
-        fecha: hoy,
-        hora: '15:00',
-        estado: 'Pendiente',
-      },
-    ];
-
-    this.guardar([...citas, ...demo]);
-  }
-
-  private guardar(citas: Cita[]): void {
-    localStorage.setItem(this.key, JSON.stringify(citas));
-  }
-
-  private obtener(): Cita[] {
-    try {
-      const raw = localStorage.getItem(this.key);
-      return raw ? (JSON.parse(raw) as Cita[]) : [];
-    } catch {
-      return [];
-    }
+  // HU05: registra la llegada del paciente para alertar al veterinario
+  marcarLlegada(id: number): Observable<Cita> {
+    return this.http.patch<Cita>(`${this.apiUrl}/citas/${id}/llegada`, {});
   }
 }

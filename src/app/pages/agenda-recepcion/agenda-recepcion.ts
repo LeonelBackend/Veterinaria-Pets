@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -11,24 +11,50 @@ import { Cita } from '../../models/cita.model';
   imports: [FormsModule, RouterLink],
   templateUrl: './agenda-recepcion.html',
 })
-export class AgendaRecepcion {
+export class AgendaRecepcion implements OnInit {
   readonly servicio = inject(CitaService);
   readonly auth = inject(AuthService);
 
   fechaSeleccionada = this.servicio.fechaHoy();
+  readonly citas = signal<Cita[]>([]);
   readonly citaActualizada = signal<Cita | null>(null);
+  readonly error = signal('');
 
-  get citas(): Cita[] {
-    return this.servicio.listarPorFecha(this.fechaSeleccionada);
+  ngOnInit(): void {
+    this.cargarAgenda();
+  }
+
+  cambiarFecha(fecha: string): void {
+    this.fechaSeleccionada = fecha;
+    this.citaActualizada.set(null);
+    this.cargarAgenda();
+  }
+
+  cargarAgenda(): void {
+    this.error.set('');
+    if (!this.fechaSeleccionada) {
+      this.citas.set([]);
+      return;
+    }
+    this.servicio.listarPorFecha(this.fechaSeleccionada).subscribe({
+      next: (lista) => this.citas.set(lista),
+      error: (respuesta) => this.error.set(respuesta.error?.mensaje ?? 'No se pudo conectar con el servidor.')
+    });
   }
 
   get totalEnEspera(): number {
-    return this.citas.filter(c => c.estado === 'En sala de espera').length;
+    return this.citas().filter(c => c.estado === 'En sala de espera').length;
   }
 
   marcarLlegada(cita: Cita): void {
-    this.servicio.marcarLlegada(cita.id);
-    this.citaActualizada.set({ ...cita, estado: 'En sala de espera' });
+    this.error.set('');
+    this.servicio.marcarLlegada(cita.id).subscribe({
+      next: (actualizada) => {
+        this.citaActualizada.set(actualizada);
+        this.cargarAgenda();
+      },
+      error: (respuesta) => this.error.set(respuesta.error?.mensaje ?? 'No se pudo conectar con el servidor.')
+    });
   }
 
   puedeMarcarLlegada(cita: Cita): boolean {

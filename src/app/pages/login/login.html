@@ -8,7 +8,7 @@
         <div class="alert alert-success" role="status">Cuenta creada. Ingresa con tu correo y contraseña.</div>
       }
       @if (errorLogin()) {
-        <div class="alert alert-danger" role="alert">Correo o contraseña incorrectos</div>
+        <div class="alert alert-danger" role="alert">{{ errorLogin() }}</div>
       }
 
       <form [formGroup]="formulario" (ngSubmit)="ingresar()" novalidate>
@@ -36,7 +36,7 @@
         </div>
 
         <div class="d-grid">
-          <button type="submit" class="btn btn-success">Ingresar</button>
+          <button type="submit" class="btn btn-success" [disabled]="cargando()">{{ cargando() ? 'Ingresando...' : 'Ingresar' }}</button>
         </div>
       </form>
 
